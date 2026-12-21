@@ -13,3 +13,11 @@ services:
 
   In2code\PowermailCond\UserFunc\GetPowermailFormsWithoutConditionRelation:
     public: true
+
+  In2code\PowermailCond\Service\ConfirmedOptinMailRegistry:
+    public: true
+
+  In2code\PowermailCond\EventListener\RegisterConfirmedOptinMail:
+    tags:
+      - name: event.listener
+        identifier: 'powermail-cond/register-confirmed-optin-mail'
