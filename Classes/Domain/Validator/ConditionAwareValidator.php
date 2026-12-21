@@ -5,20 +5,34 @@ declare(strict_types=1);
 namespace In2code\PowermailCond\Domain\Validator;
 
 use In2code\Powermail\Domain\Model\Field;
+use In2code\Powermail\Domain\Model\Mail;
 use In2code\Powermail\Domain\Model\Page;
 use In2code\Powermail\Domain\Validator\InputValidator;
 use In2code\Powermail\Utility\ConfigurationUtility;
 use In2code\PowermailCond\Domain\Model\Condition;
 use Throwable;
-use TYPO3\CMS\Core\Utility\ArrayUtility;
+use TYPO3\CMS\Extbase\Mvc\ExtbaseRequestParameters;
 
 class ConditionAwareValidator extends InputValidator
 {
     private const ACTION_OPTIN_CONFIRM = 'optinConfirm';
 
+    // Mandatory fields were validated on submit, the session with the hidden fields may be gone by now
+    protected bool $isOptinConfirmation = false;
+
     public function __construct(array $options = [])
     {
         parent::__construct($options);
+    }
+
+    /**
+     * @param Mail $mail
+     * @throws Throwable
+     */
+    protected function isValid($mail): void
+    {
+        $this->isOptinConfirmation = $this->isForwardedFromOptinConfirmation();
+        parent::isValid($mail);
     }
 
     /**
@@ -29,9 +43,7 @@ class ConditionAwareValidator extends InputValidator
      */
     protected function isValidFieldInMandatoryValidation(Field $field, $value): void
     {
-        // do not revalidate again - the form has already been validated on submit
-        // without valid frontend session (click doi-link later) there will be validation errors
-        if ($this->getActionName() === self::ACTION_OPTIN_CONFIRM) {
+        if ($this->isOptinConfirmation) {
             return;
         }
 
@@ -69,16 +81,13 @@ class ConditionAwareValidator extends InputValidator
         parent::isValidFieldInMandatoryValidation($field, $value);
     }
 
-    /**
-     * Returns the action of the original request, not the one after forwarding.
-     */
-    protected function getActionName(): string
+    protected function isForwardedFromOptinConfirmation(): bool
     {
-        $pluginVariables = $GLOBALS['TYPO3_REQUEST']->getQueryParams()['tx_powermail_pi1'] ?? [];
-        $postParams = $GLOBALS['TYPO3_REQUEST']->getParsedBody()['tx_powermail_pi1'] ?? [];
+        $extbaseRequestParameters = $this->getRequest()?->getAttribute('extbase');
+        $originalRequest = $extbaseRequestParameters instanceof ExtbaseRequestParameters
+            ? $extbaseRequestParameters->getOriginalRequest()
+            : null;
 
-        ArrayUtility::mergeRecursiveWithOverrule($pluginVariables, $postParams);
-
-        return (string)($pluginVariables['action'] ?? '');
+        return $originalRequest?->getControllerActionName() === self::ACTION_OPTIN_CONFIRM;
     }
 }
