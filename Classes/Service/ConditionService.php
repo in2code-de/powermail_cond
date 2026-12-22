@@ -39,6 +39,13 @@ class ConditionService
         /** @var Form $form */
         $form = $this->formRepository->findByIdentifier($powermailArguments['mail']['form']);
 
+        // Use the forms non-localized UID, because the field is l10n_mode exclude
+        $conditionContainer = $this->conditionContainerRepository->findOneByForm($form->getUid());
+
+        if ($conditionContainer === null) {
+            return [];
+        }
+
         /** @var array<string, Field> $fields */
         $fields = [];
 
@@ -63,14 +70,9 @@ class ConditionService
             $fields[$fieldName]->setText($fieldValue);
         }
 
-        $arguments = [];
-        // Use the forms non-localized UID, because the field is l10n_mode exclude
-        $conditionContainer = $this->conditionContainerRepository->findOneByForm($form->getUid());
-        if ($conditionContainer !== null) {
-            $arguments = $conditionContainer->applyConditions($form, $powermailArguments);
-            $GLOBALS['TYPO3_REQUEST']->getAttribute('frontend.user')->setKey('ses', 'tx_powermail_cond', $arguments);
-            unset($arguments['backup'], $arguments['field']);
-        }
+        $arguments = $conditionContainer->applyConditions($form, $powermailArguments);
+        $GLOBALS['TYPO3_REQUEST']->getAttribute('frontend.user')->setKey('ses', 'tx_powermail_cond', $arguments);
+        unset($arguments['backup'], $arguments['field']);
 
         return $arguments;
     }
